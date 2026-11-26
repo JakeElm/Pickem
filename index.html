@@ -291,12 +291,27 @@ let pendingPicks={};
 let lastPickContext='';
 let gameCount=0;
 
+// Fetch every row, paging past Supabase's 1000-row-per-request cap
+async function dbAll(table, query=''){
+  const pageSize=1000;
+  let all=[],offset=0;
+  while(true){
+    const sep=query.includes('?')?'&':'?';
+    const page=await db(table,'GET',null,`${query}${sep}limit=${pageSize}&offset=${offset}`);
+    if(!Array.isArray(page))return page; // error object
+    all=all.concat(page);
+    if(page.length<pageSize)break;
+    offset+=pageSize;
+  }
+  return all;
+}
+
 async function loadAll(){
   const [players,weeks,picks,results,settings]=await Promise.all([
     db('players','GET',null,'?select=name,pin&order=name'),
     db('weeks','GET',null,'?select=*&order=week_number'),
-    db('picks','GET',null,'?select=*'),
-    db('results','GET',null,'?select=*'),
+    dbAll('picks','?select=*&order=id'),
+    dbAll('results','?select=*&order=id'),
     db('settings','GET',null,'?key=eq.active_week&select=value')
   ]);
   const safeArr=v=>Array.isArray(v)?v:[];
